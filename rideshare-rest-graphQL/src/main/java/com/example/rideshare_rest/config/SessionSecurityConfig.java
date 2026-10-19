@@ -18,8 +18,8 @@ import org.springframework.security.web.session.HttpSessionEventPublisher;
 
 
 @Profile("session-auth")
-@Configuration
-@EnableMethodSecurity // Включает поддержку @PreAuthorize
+//@Configuration
+@EnableMethodSecurity
 public class SessionSecurityConfig {
 
     @Bean

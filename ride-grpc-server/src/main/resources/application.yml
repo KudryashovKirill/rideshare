@@ -1,6 +1,9 @@
 spring:
   application:
     name: grpc-analytics-server
+    autoconfigure:
+      exclude:
+        - org.springframework.boot.actuate.autoconfigure.metrics.export.otlp.OtlpMetricsExportAutoConfiguration
 
 # HTTP-порт для Spring Boot (actuator, health)
 # Не конфликтует с demo-rest (8080), audit-service (8081), enrichment-client (8082)
@@ -20,3 +23,8 @@ management:
     web:
       exposure:
         include: health,info
+  otlp:
+    metrics:
+      export:
+        enabled: false
+

@@ -7,6 +7,15 @@
   "roles": {
     "realm": [
       {
+        "name": "reader"
+      },
+      {
+        "name": "editor"
+      },
+      {
+        "name": "operator"
+      },
+      {
         "name": "service"
       },
       {
@@ -15,6 +24,44 @@
     ]
   },
   "clients": [
+    {
+      "clientId": "rideshare-bff",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "rideshare-bff-secret",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false,
+      "redirectUris": [
+        "http://localhost:8088/login/oauth2/code/keycloak",
+        "http://localhost:18088/login/oauth2/code/keycloak"
+      ],
+      "webOrigins": [
+        "http://localhost:8088",
+        "http://localhost:18088"
+      ],
+      "defaultClientScopes": [
+        "web-origins",
+        "profile",
+        "roles",
+        "email"
+      ],
+      "protocolMappers": [
+        {
+          "name": "aud-rideshare",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "rideshare-service",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
     {
       "clientId": "rideshare-service-client",
       "protocol": "openid-connect",
@@ -26,7 +73,9 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
       "fullScopeAllowed": false,
-      "defaultClientScopes": ["roles"],
+      "defaultClientScopes": [
+        "roles"
+      ],
       "protocolMappers": [
         {
           "name": "api-audience",
@@ -51,7 +100,9 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
       "fullScopeAllowed": false,
-      "defaultClientScopes": ["roles"],
+      "defaultClientScopes": [
+        "roles"
+      ],
       "protocolMappers": [
         {
           "name": "api-audience",
@@ -76,7 +127,9 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
       "fullScopeAllowed": false,
-      "defaultClientScopes": ["roles"],
+      "defaultClientScopes": [
+        "roles"
+      ],
       "protocolMappers": [
         {
           "name": "api-audience",
@@ -93,36 +146,113 @@
   ],
   "scopeMappings": [
     {
+      "client": "rideshare-bff",
+      "roles": [
+        "reader",
+        "editor",
+        "operator"
+      ]
+    },
+    {
       "client": "rideshare-service-client",
-      "roles": ["service"]
+      "roles": [
+        "service"
+      ]
     },
     {
       "client": "rideshare-auditor-client",
-      "roles": ["auditor"]
+      "roles": [
+        "auditor"
+      ]
     },
     {
       "client": "rideshare-other-client",
-      "roles": ["service"]
+      "roles": [
+        "service"
+      ]
     }
   ],
   "users": [
     {
+      "username": "student",
+      "firstName": "Rideshare",
+      "lastName": "Passenger",
+      "enabled": true,
+      "email": "student@example.test",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "student",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "reader"
+      ]
+    },
+    {
+      "username": "editor",
+      "firstName": "Rideshare",
+      "lastName": "Driver",
+      "enabled": true,
+      "email": "editor@example.test",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "editor",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "reader",
+        "editor"
+      ]
+    },
+    {
+      "username": "operator",
+      "firstName": "Rideshare",
+      "lastName": "Admin",
+      "enabled": true,
+      "email": "operator@example.test",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "operator",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "reader",
+        "editor",
+        "operator"
+      ]
+    },
+    {
       "username": "service-account-rideshare-service-client",
       "enabled": true,
       "serviceAccountClientId": "rideshare-service-client",
-      "realmRoles": ["service"]
+      "realmRoles": [
+        "service"
+      ]
     },
     {
       "username": "service-account-rideshare-auditor-client",
       "enabled": true,
       "serviceAccountClientId": "rideshare-auditor-client",
-      "realmRoles": ["auditor"]
+      "realmRoles": [
+        "auditor"
+      ]
     },
     {
       "username": "service-account-rideshare-other-client",
       "enabled": true,
       "serviceAccountClientId": "rideshare-other-client",
-      "realmRoles": ["service"]
+      "realmRoles": [
+        "service"
+      ]
     }
   ]
 }
