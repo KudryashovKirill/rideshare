@@ -20,7 +20,9 @@ public class OAuthSecurityConfig {
         converter.setJwtGrantedAuthoritiesConverter(new JwtRoleConverter());
 
         http
-                .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/actuator/**").permitAll()
+                        .anyRequest().authenticated())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // API принимает Bearer токены от шлюза через TokenRelay, CSRF здесь отключается
                 .csrf(csrf -> csrf.disable())

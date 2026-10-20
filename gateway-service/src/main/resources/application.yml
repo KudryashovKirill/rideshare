@@ -26,9 +26,6 @@ spring:
   security:
     oauth2:
       client:
-        provider:
-          keycloak:
-            issuer-uri: ${OIDC_ISSUER:http://localhost:8085/realms/rideshare}
         registration:
           keycloak:
             provider: keycloak
@@ -37,6 +34,12 @@ spring:
             authorization-grant-type: authorization_code
             scope: openid,profile,email
             redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+        provider:
+          keycloak:
+            authorization-uri: ${OIDC_AUTH_URI:http://localhost:8085/realms/rideshare/protocol/openid-connect/auth}
+            token-uri: ${OIDC_TOKEN_URI:http://keycloak:8080/realms/rideshare/protocol/openid-connect/token}
+            jwk-set-uri: ${OIDC_JWK_SET_URI:http://keycloak:8080/realms/rideshare/protocol/openid-connect/certs}
+            user-name-attribute: preferred_username
 
   cloud:
     gateway:
@@ -84,7 +87,10 @@ management:
 
 logging:
   file:
-    name: ${LOG_DIR:../runtime-logs}/gateway-service.log
+    name: ${LOG_DIR:/runtime-logs}/gateway-service.log
   include-application-name: false
   pattern:
     correlation: "[${spring.application.name:},trace_id=%X{traceId:-},span_id=%X{spanId:-},request_id=%X{requestId:-}] "
+  level:
+    org.springframework.security: DEBUG
+    org.springframework.web.reactive.function.client: DEBUG

@@ -31,84 +31,6 @@ services:
       timeout: 5s
       retries: 5
 
-  api-gateway:
-    build: ./rideshare-rest-graphQL
-    container_name: rideshare-api-gateway
-    ports:
-      - "8080:8080"
-    environment:
-      - SPRING_RABBITMQ_HOST=rabbitmq
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/rideshare_db
-      - SPRING_DATASOURCE_USERNAME=postgres
-      - SPRING_DATASOURCE_PASSWORD=postgres
-      - SPRING_FLYWAY_ENABLED=true
-      - SPRING_FLYWAY_LOCATIONS=classpath:db/migration
-      - SPRING_FLYWAY_BASELINE_ON_MIGRATE=true
-      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/rideshare/protocol/openid-connect/certs
-      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=http://localhost:8085/realms/rideshare
-      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES=rideshare-service
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
-      postgres:
-        condition: service_healthy
-      keycloak:
-        condition: service_started
-
-  audit-service:
-    build: ./audit-service
-    container_name: rideshare-audit-service
-    ports:
-      - "8081:8081"
-    environment:
-      - SPRING_RABBITMQ_HOST=rabbitmq
-      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=http://localhost:8085/realms/rideshare
-      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/rideshare/protocol/openid-connect/certs
-      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES=audit-service
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
-      keycloak:
-        condition: service_started
-
-  notification-service:
-    build: ./notification-service
-    container_name: rideshare-notification-service
-    ports:
-      - "8084:8084"
-    environment:
-      - SPRING_RABBITMQ_HOST=rabbitmq
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
-
-  grpc-server:
-    build: ./ride-grpc-server
-    container_name: rideshare-grpc-server
-    ports:
-      - "8083:8083"
-      - "9090:9090"
-    environment:
-      - SPRING_RABBITMQ_HOST=rabbitmq
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
-
-  grpc-client:
-    build: ./ride-grpc-client
-    container_name: rideshare-grpc-client
-    ports:
-      - "8082:8082"
-    environment:
-      - SPRING_RABBITMQ_HOST=rabbitmq
-      - GRPC_CLIENT_ANALYTICS_SERVER_HOST=grpc-server
-      - GRPC_CLIENT_ANALYTICS_SERVER_PORT=9090
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
-      grpc-server:
-        condition: service_started
-
   keycloak:
     image: quay.io/keycloak/keycloak:24.0.5
     container_name: rideshare-keycloak
@@ -116,6 +38,10 @@ services:
     environment:
       KEYCLOAK_ADMIN: admin
       KEYCLOAK_ADMIN_PASSWORD: admin-dev-only
+      KC_HOSTNAME: "localhost"
+      KC_HOSTNAME_PORT: "8085"
+      KC_HOSTNAME_STRICT_HTTPS: "false"
+      KC_HTTP_ENABLED: "true"
     ports:
       - "8085:8080"
     volumes:
@@ -129,8 +55,19 @@ services:
     volumes:
       - redis-data:/data
 
+  tempo:
+    image: grafana/tempo:2.8.2
+    container_name: rideshare-tempo
+    command: [ "-config.file=/etc/tempo.yaml" ]
+    volumes:
+      - ./infra/tempo/tempo.yaml:/etc/tempo.yaml:ro
+      - tempo-data:/var/tempo
+    ports:
+      - "127.0.0.1:3200:3200"
+
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.132.0
+    container_name: rideshare-otel-collector
     command: [ "--config=/etc/otelcol/config.yaml" ]
     volumes:
       - ./infra/otel/otel-collector.yaml:/etc/otelcol/config.yaml:ro
@@ -139,17 +76,9 @@ services:
     depends_on:
       - tempo
 
-  tempo:
-    image: grafana/tempo:2.8.2
-    command: [ "-config.file=/etc/tempo.yaml" ]
-    volumes:
-      - ./infra/tempo/tempo.yaml:/etc/tempo.yaml:ro
-      - tempo-data:/var/tempo
-    ports:
-      - "127.0.0.1:3200:3200"
-
   grafana:
     image: grafana/grafana:12.1.0
+    container_name: rideshare-grafana
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: admin-dev-only
@@ -160,6 +89,143 @@ services:
       - grafana-data:/var/lib/grafana
     depends_on:
       - tempo
+
+  audit-service:
+    build: ./audit-service
+    container_name: rideshare-audit-service
+    ports:
+      - "8081:8081"
+    environment:
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=http://localhost:8085/realms/rideshare
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/rideshare/protocol/openid-connect/certs
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES=audit-service
+      - MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED=false
+      - MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT=http://otel-collector:4318/v1/traces
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+      otel-collector:
+        condition: service_started
+
+  api-gateway:
+    build: ./rideshare-rest-graphQL
+    container_name: rideshare-api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/rideshare_db
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=postgres
+      - SPRING_FLYWAY_ENABLED=true
+      - SPRING_FLYWAY_LOCATIONS=classpath:db/migration
+      - SPRING_FLYWAY_BASELINE_ON_MIGRATE=true
+
+      # Resource Server (валидация токена пользователя от шлюза)
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=http://localhost:8085/realms/rideshare
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/rideshare/protocol/openid-connect/certs
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES=rideshare-service
+
+      # OAuth2 Client Provider (внутренние URI без issuer-uri)
+      - SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_TOKEN_URI=http://keycloak:8080/realms/rideshare/protocol/openid-connect/token
+      - SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_JWK_SET_URI=http://keycloak:8080/realms/rideshare/protocol/openid-connect/certs
+
+      # OAuth2 Client Registration для audit
+      - SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_AUDIT_PROVIDER=keycloak
+      - SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_AUDIT_CLIENT_ID=rideshare-service
+      - SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_AUDIT_CLIENT_SECRET=rideshare-service-secret
+      - SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_AUDIT_AUTHORIZATION_GRANT_TYPE=client_credentials
+      - SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_AUDIT_SCOPE=openid
+
+      - SERVICES_AUDIT_URL=http://audit-service:8081
+      - MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED=false
+      - MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT=http://otel-collector:4318/v1/traces
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+      audit-service:
+        condition: service_started
+      otel-collector:
+        condition: service_started
+
+  notification-service:
+    build: ./notification-service
+    container_name: rideshare-notification-service
+    ports:
+      - "8084:8084"
+    environment:
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      - MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED=false
+      - MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT=http://otel-collector:4318/v1/traces
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  grpc-server:
+    build: ./ride-grpc-server
+    container_name: rideshare-grpc-server
+    ports:
+      - "8083:8083"
+      - "9090:9090"
+    environment:
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      - MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED=false
+      - SPRING_AUTOCONFIGURE_EXCLUDE=org.springframework.boot.actuate.autoconfigure.metrics.export.otlp.OtlpMetricsExportAutoConfiguration
+      - MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT=http://otel-collector:4318/v1/traces
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  grpc-client:
+    build: ./ride-grpc-client
+    container_name: rideshare-grpc-client
+    ports:
+      - "8082:8082"
+    environment:
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      - GRPC_CLIENT_ANALYTICS_SERVER_HOST=grpc-server
+      - GRPC_CLIENT_ANALYTICS_SERVER_PORT=9090
+      - MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED=false
+      - SPRING_AUTOCONFIGURE_EXCLUDE=org.springframework.boot.actuate.autoconfigure.metrics.export.otlp.OtlpMetricsExportAutoConfiguration
+      - MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT=http://otel-collector:4318/v1/traces
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      grpc-server:
+        condition: service_started
+
+  gateway-service:
+    build: ./gateway-service
+    container_name: rideshare-gateway-service
+    ports:
+      - "8088:8088"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - SERVER_PORT=8088
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - RIDESHARE_URL=http://api-gateway:8080
+      - LOG_DIR=/runtime-logs
+      - MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT=http://otel-collector:4318/v1/traces
+      - SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_AUTHORIZATION_URI=http://localhost:8085/realms/rideshare/protocol/openid-connect/auth
+      - SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_TOKEN_URI=http://host.docker.internal:8085/realms/rideshare/protocol/openid-connect/token
+      - SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_JWK_SET_URI=http://host.docker.internal:8085/realms/rideshare/protocol/openid-connect/certs
+      - SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_USER_NAME_ATTRIBUTE=preferred_username
+    volumes:
+      - ./runtime-logs:/runtime-logs
+    depends_on:
+      - redis
+      - keycloak
+      - api-gateway
+      - otel-collector
 
 volumes:
   postgres-data:
