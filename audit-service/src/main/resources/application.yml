@@ -31,10 +31,33 @@ server:
   port: 8081
 
 management:
+  server:
+    port: ${MANAGEMENT_PORT:9081}
+    address: ${MANAGEMENT_ADDRESS:127.0.0.1}
   endpoints:
     web:
       exposure:
-        include: health, info, metrics
+        include: health, info, metrics, prometheus
   endpoint:
     health:
       show-details: always
+      probes:
+        enabled: true
+        add-additional-paths: true
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+      slo:
+        http.server.requests: 100ms, 300ms, 500ms, 1s, 2s
+      minimum-expected-value:
+        http.server.requests: 1ms
+      maximum-expected-value:
+        http.server.requests: 3s
+
+logging:
+  file:
+    name: runtime-logs/audit-service.log
+  structured:
+    format:
+      file: ecs

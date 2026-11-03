@@ -1,0 +1,44 @@
+groups:
+  - name: rideshare-audit
+    rules:
+      - record: rideshare:audit_requests:rate1m
+        expr: sum(rate(http_server_requests_seconds_count{job="audit-service",method="GET",uri="/api/audit/rides/{id}",status=~"2..|5.."}[1m]))
+
+      - record: rideshare:audit_errors:rate1m
+        expr: sum(rate(http_server_requests_seconds_count{job="audit-service",method="GET",uri="/api/audit/rides/{id}",status=~"5.."}[1m])) or (0 * rideshare:audit_requests:rate1m)
+
+      - record: rideshare:audit_error_ratio:rate1m
+        expr: rideshare:audit_errors:rate1m / rideshare:audit_requests:rate1m
+
+      - record: rideshare:audit_requests:increase1m
+        expr: sum(increase(http_server_requests_seconds_count{job="audit-service",method="GET",uri="/api/audit/rides/{id}",status=~"2..|5.."}[1m]))
+
+      - record: rideshare:audit_good_ratio:rate5m
+        expr: |
+          (sum(rate(http_server_requests_seconds_bucket{job="audit-service",method="GET",uri="/api/audit/rides/{id}",status="200",le="0.5"}[5m]))
+          or (0 * sum(rate(http_server_requests_seconds_count{job="audit-service",method="GET",uri="/api/audit/rides/{id}",status=~"2..|5.."}[5m]))))
+          / sum(rate(http_server_requests_seconds_count{job="audit-service",method="GET",uri="/api/audit/rides/{id}",status=~"2..|5.."}[5m]))
+
+      - alert: RideshareAuditHighErrorRatio
+        expr: rideshare:audit_error_ratio:rate1m > 0.2 and rideshare:audit_requests:increase1m >= 10
+        for: 20s
+        labels:
+          job: audit-service
+          severity: warning
+          team: rideshare
+        annotations:
+          summary: "Доля 5xx в сервисе аудита выше 20%"
+          description: "Окно 1 минута, не менее 10 запросов, выдержка 20 секунд."
+          dashboard_url: "http://localhost:3000/d/rideshare-golden-signals"
+          runbook_url: "http://localhost:3000/d/rideshare-golden-signals?viewPanel=9"
+
+      - alert: RideshareScrapeTargetDown
+        expr: up{job=~"gateway-service|rideshare-service|audit-service"} == 0
+        for: 30s
+        labels:
+          severity: warning
+          team: rideshare
+        annotations:
+          summary: "Prometheus не получает метрики {{ $labels.job }}"
+          dashboard_url: "http://localhost:3000/d/rideshare-golden-signals"
+          runbook_url: "http://localhost:3000/d/rideshare-golden-signals?viewPanel=9"

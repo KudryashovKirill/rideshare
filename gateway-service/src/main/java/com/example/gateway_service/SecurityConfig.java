@@ -2,14 +2,15 @@ package com.example.gateway_service;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Profile;
 import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.oauth2.client.web.server.ServerOAuth2AuthorizedClientRepository;
 import org.springframework.security.oauth2.client.web.server.WebSessionServerOAuth2AuthorizedClientRepository;
 import org.springframework.security.web.server.SecurityWebFilterChain;
 
 @Configuration
+@EnableWebFluxSecurity
 public class SecurityConfig {
 
     @Bean
@@ -27,7 +28,10 @@ public class SecurityConfig {
                                 "/favicon.ico",
                                 "/bff/csrf",
                                 "/oauth2/**",
-                                "/login/**"
+                                "/login/**",
+                                "/livez",
+                                "/readyz",
+                                "/actuator/**"
                         ).permitAll()
                         .anyExchange().authenticated()
                 )

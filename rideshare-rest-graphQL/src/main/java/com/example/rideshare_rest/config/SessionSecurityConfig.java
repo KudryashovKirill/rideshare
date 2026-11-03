@@ -16,9 +16,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
 
-
 @Profile("session-auth")
-//@Configuration
+@Configuration
 @EnableMethodSecurity
 public class SessionSecurityConfig {
 
@@ -39,10 +38,11 @@ public class SessionSecurityConfig {
 
         http
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/livez", "/readyz").permitAll()
+                        .requestMatchers("/actuator/**").permitAll()
 
                         .requestMatchers("/login", "/csrf", "/error").permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
-
 
                         .requestMatchers(HttpMethod.GET, "/api/**").hasAnyRole("READER", "EDITOR", "OPERATOR")
                         .requestMatchers(HttpMethod.POST, "/api/**").hasAnyRole("EDITOR", "OPERATOR")
@@ -54,7 +54,7 @@ public class SessionSecurityConfig {
                 )
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(csrfRepository)
-                        .ignoringRequestMatchers("/login")
+                        .ignoringRequestMatchers("/login", "/livez", "/readyz", "/actuator/**")
                 )
                 .formLogin(form -> form
                         .permitAll()

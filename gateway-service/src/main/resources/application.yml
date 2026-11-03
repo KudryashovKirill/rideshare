@@ -57,18 +57,35 @@ spring:
                 - TokenRelay=
 
 management:
+  server:
+    port: ${MANAGEMENT_PORT:9088}
+    address: ${MANAGEMENT_ADDRESS:0.0.0.0}
   otlp:
     metrics:
       export:
         enabled: false
+  prometheus:
+    metrics:
+      export:
+        enabled: true
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,info,prometheus,metrics
   endpoint:
+    prometheus:
+      enabled: true
     health:
+      show-details: always
       probes:
         enabled: true
+        add-additional-paths: true
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+      slo:
+        http.server.requests: 100ms,300ms,500ms,1s,2s
   observations:
     enable:
       spring.security: false
@@ -87,8 +104,10 @@ management:
 
 logging:
   file:
-    name: ${LOG_DIR:/runtime-logs}/gateway-service.log
-  include-application-name: false
+    name: ${LOG_DIR:runtime-logs}/gateway-service.log
+  structured:
+    format:
+      file: ecs
   pattern:
     correlation: "[${spring.application.name:},trace_id=%X{traceId:-},span_id=%X{spanId:-},request_id=%X{requestId:-}] "
   level:

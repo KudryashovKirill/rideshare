@@ -21,7 +21,7 @@ public class OAuthSecurityConfig {
 
         http
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/actuator/**").permitAll()
+                        .requestMatchers("/livez", "/readyz", "/actuator/**").permitAll()
                         .anyRequest().authenticated())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // API принимает Bearer токены от шлюза через TokenRelay, CSRF здесь отключается
