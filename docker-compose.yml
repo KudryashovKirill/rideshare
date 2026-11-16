@@ -1,6 +1,14 @@
 name: rideshare-rmq-1.0
 
 services:
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.13.0
+    command: [ "-host=0.0.0.0", "-config=/etc/toxiproxy/proxies.json" ]
+    ports:
+      - "127.0.0.1:8474:8474"
+      - "127.0.0.1:8666:8666"
+    volumes:
+      - ./infra/toxiproxy/proxies.json:/etc/toxiproxy/proxies.json:ro
   postgres:
     image: postgres:15-alpine
     container_name: rideshare-postgres
@@ -198,11 +206,12 @@ services:
       - SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_TOKEN_URI=http://keycloak:8080/realms/rideshare/protocol/openid-connect/token
       - SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_JWK_SET_URI=http://keycloak:8080/realms/rideshare/protocol/openid-connect/certs
       - SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_AUDIT_PROVIDER=keycloak
-      - SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_AUDIT_CLIENT_ID=rideshare-service
+      - SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_AUDIT_CLIENT_ID=rideshare-service-client
       - SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_AUDIT_CLIENT_SECRET=rideshare-service-secret
       - SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_AUDIT_AUTHORIZATION_GRANT_TYPE=client_credentials
       - SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_AUDIT_SCOPE=openid
-      - SERVICES_AUDIT_URL=http://audit-service:8081
+      - SERVICES_AUDIT_URL=http://toxiproxy:8666
+      - APP_AUDIT_BASE_URL=http://toxiproxy:8666
       - MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED=false
       - MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT=http://otel-collector:4318/v1/traces
     depends_on:
@@ -215,6 +224,8 @@ services:
       audit-service:
         condition: service_started
       otel-collector:
+        condition: service_started
+      toxiproxy:
         condition: service_started
 
   notification-service:

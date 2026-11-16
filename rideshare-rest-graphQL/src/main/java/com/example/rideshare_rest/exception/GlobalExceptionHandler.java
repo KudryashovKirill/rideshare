@@ -12,9 +12,11 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 @ControllerAdvice
 public class GlobalExceptionHandler {
@@ -100,6 +102,26 @@ public class GlobalExceptionHandler {
                         "Ошибка доступа к ресурсу",
                         ex.getMessage() != null ? ex.getMessage() : "Произошла ошибка доступа к ресурсу",
                         request.getRequestURI(),
+                        Instant.now(),
+                        null
+                ));
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ErrorResponse> handleResponseStatus(ResponseStatusException ex,
+                                                              HttpServletRequest req) {
+        int statusCode = ex.getStatusCode().value();
+        String reason = ex.getReason() != null ? ex.getReason() : ex.getMessage();
+        log.warn("Ошибка статуса {} на {}: {}", statusCode, req.getRequestURI(), reason);
+
+        return ResponseEntity
+                .status(ex.getStatusCode())
+                .body(new ErrorResponse(
+                        statusCode,
+                        BASE_PROBLEM_URI + "http-status-" + statusCode,
+                        "Ошибка выполнения запроса",
+                        reason,
+                        req.getRequestURI(),
                         Instant.now(),
                         null
                 ));

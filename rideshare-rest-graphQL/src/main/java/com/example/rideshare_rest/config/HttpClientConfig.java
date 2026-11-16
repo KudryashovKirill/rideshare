@@ -2,6 +2,7 @@ package com.example.rideshare_rest.config;
 
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -21,6 +22,7 @@ import java.time.Duration;
 
 @Configuration
 @Profile("!session-auth")
+@EnableConfigurationProperties(AuditClientSettings.class)
 public class HttpClientConfig {
 
     @Bean
@@ -37,22 +39,22 @@ public class HttpClientConfig {
     @Bean
     RestClient auditRestClient(RestClient.Builder builder,
                                OAuth2AuthorizedClientManager manager,
-                               @Value("${services.audit.url:http://localhost:8081}") String baseUrl) {
+                               AuditClientSettings settings) {
         var httpClient = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofMillis(500))
+                .connectTimeout(settings.connectTimeout())
                 .build();
 
         var factory = new JdkClientHttpRequestFactory(httpClient);
-        factory.setReadTimeout(Duration.ofSeconds(2));
+        factory.setReadTimeout(settings.readTimeout());
 
         var oauth = new OAuth2ClientHttpRequestInterceptor(manager);
         oauth.setPrincipalResolver(new RequestAttributePrincipalResolver());
 
         return builder
-                .baseUrl(baseUrl)
+                .baseUrl(settings.baseUrl())
                 .requestFactory(factory)
                 .requestInterceptor((request, body, execution) -> {
-                    String requestId = MDC.get(RequestIds.HEADER);
+                    String requestId = MDC.get("requestId");
                     if (requestId != null) {
                         request.getHeaders().set(RequestIds.HEADER, requestId);
                     }
