@@ -1,17 +1,15 @@
 package com.example.rideshare_rest.client;
 
-import com.example.rideshare_rest.service.AuditRetry;
-import com.example.rideshare_rest.service.HttpFailures;
-import com.example.rideshare_rest.service.TimeBudget;
+import com.example.rideshare_api_contract.dto.RideAuditResponse;
+import com.example.rideshare_rest.service.AuditProtection;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.oauth2.core.OAuth2AuthorizationException;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.springframework.security.oauth2.client.web.client.RequestAttributeClientRegistrationIdResolver.clientRegistrationId;
@@ -19,41 +17,31 @@ import static org.springframework.security.oauth2.client.web.client.RequestAttri
 
 @Component
 public class AuditClient {
-        private static final Logger log = LoggerFactory.getLogger(AuditClient.class);
+    private static final Logger log = LoggerFactory.getLogger(AuditClient.class);
 
-        private final RestClient auditRestClient;
-        private final AuditRetry auditRetry;
+    private final RestClient auditRestClient;
+    private final AuditProtection auditProtection;
 
-        public AuditClient(RestClient auditRestClient, AuditRetry auditRetry) {
-            this.auditRestClient = auditRestClient;
-            this.auditRetry = auditRetry;
-        }
-
-    public Object getRideAudit(UUID rideId) {
-        log.info("Calling audit-service for ride {}", rideId);
-        try {
-            return auditRetry.execute(() -> {
-                Object response = auditRestClient.get()
-                        .uri("/internal/audit/rides/{id}", rideId)
-                        .attributes(clientRegistrationId("audit"))
-                        .attributes(principal("rideshare-service"))
-                        .retrieve()
-                        .body(Object.class);
-                if (response == null) {
-                    throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Пустой ответ сервиса аудита");
-                }
-                return response;
-            });
-        } catch (TimeBudget.Exhausted exhausted) {
-            throw new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT, exhausted.getMessage(), exhausted);
-        } catch (RestClientException | OAuth2AuthorizationException failure) {
-            String result = HttpFailures.result(failure);
-            log.atWarn()
-                    .addKeyValue("event", "audit.unavailable")
-                    .addKeyValue("outcome", result)
-                    .log("Сервис аудита недоступен");
-            HttpStatus status = "timeout".equals(result) ? HttpStatus.GATEWAY_TIMEOUT : HttpStatus.BAD_GATEWAY;
-            throw new ResponseStatusException(status, "Сервис аудита недоступен; причина: " + result, failure);
-        }
+    public AuditClient(RestClient auditRestClient, AuditProtection auditProtection) {
+        this.auditRestClient = auditRestClient;
+        this.auditProtection = auditProtection;
     }
+
+    public RideAuditResponse getRideAudit(UUID rideId) {
+        log.info("Calling audit-service for ride {}", rideId);
+        return auditProtection.execute(rideId, () -> {
+            UpstreamAuditPayload raw = auditRestClient.get()
+                    .uri("/internal/audit/rides/{id}", rideId)
+                    .attributes(clientRegistrationId("audit"))
+                    .attributes(principal("rideshare-service"))
+                    .retrieve()
+                    .body(UpstreamAuditPayload.class);
+            if (raw == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Пустой ответ сервиса аудита");
+            }
+            return new RideAuditResponse(raw.rideId(), raw.events());
+        });
+    }
+
+    private record UpstreamAuditPayload(UUID rideId, List<String> events) {}
 }

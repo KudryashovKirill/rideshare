@@ -1,4 +1,6 @@
 package com.example.audit_service.controller;
+
+import com.example.audit_service.service.AuditService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -12,10 +14,17 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/internal")
 public class AuditControllerInternal {
+    private final AuditService auditService;
+
+    public AuditControllerInternal(AuditService auditService) {
+        this.auditService = auditService;
+    }
+
     @GetMapping("/audit/rides/{rideId}")
     @PreAuthorize("hasRole('SERVICE')")
     public AuditResponse auditEvents(@PathVariable UUID rideId) {
-        return new AuditResponse(rideId, List.of("RIDE_CREATED", "DRIVER_ASSIGNED", "PAYMENT_CONFIRMED"));
+        List<String> events = auditService.getAuditEventsForRide(rideId);
+        return new AuditResponse(rideId, events);
     }
 
     @GetMapping("/admin/info")
@@ -24,5 +33,6 @@ public class AuditControllerInternal {
         return Map.of("service", "audit-service", "status", "ok");
     }
 
-    public record AuditResponse(UUID rideId, List<String> events) {}
+    public record AuditResponse(UUID rideId, List<String> events) {
+    }
 }
