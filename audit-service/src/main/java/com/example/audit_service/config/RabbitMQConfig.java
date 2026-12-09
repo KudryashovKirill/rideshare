@@ -140,6 +140,7 @@ public class RabbitMQConfig {
      * Привязка основной очереди к topic exchange.
      * <p>
      * Binding key "#" означает «все сообщения» — audit-service фиксирует всё.
+     */
 
     @Bean
     public Binding auditBinding(Queue auditQueue, TopicExchange eventsExchange) {

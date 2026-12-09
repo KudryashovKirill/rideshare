@@ -172,7 +172,14 @@ services:
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES=audit-service
       - MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED=false
       - MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT=http://otel-collector:4318/v1/traces
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://audit-postgres:5432/audit
+      - SPRING_DATASOURCE_USERNAME=audit
+      - SPRING_DATASOURCE_PASSWORD=audit-dev-only
+      - SPRING_FLYWAY_ENABLED=true
+      - SPRING_FLYWAY_LOCATIONS=classpath:db/migration
     depends_on:
+      audit-postgres:
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
       keycloak:
@@ -303,6 +310,23 @@ services:
       - api-gateway
       - otel-collector
 
+  audit-postgres:
+    image: postgres:15-alpine
+    container_name: rideshare-audit-postgres
+    environment:
+      POSTGRES_USER: audit
+      POSTGRES_PASSWORD: audit-dev-only
+      POSTGRES_DB: audit
+    ports:
+      - "127.0.0.1:${AUDIT_DB_PORT:-5433}:5432"
+    volumes:
+      - audit-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U audit -d audit" ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
 volumes:
   postgres-data:
   redis-data:
@@ -312,3 +336,4 @@ volumes:
   alertmanager-data:
   loki-data:
   alloy-data:
+  audit-postgres-data:

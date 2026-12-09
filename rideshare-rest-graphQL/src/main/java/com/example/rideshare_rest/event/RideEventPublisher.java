@@ -4,10 +4,15 @@ import com.example.rideshare.events.EventEnvelope;
 import com.example.rideshare.events.RideEvent;
 import com.example.rideshare.events.RoutingKeys;
 import com.example.rideshare_api_contract.dto.RideResponse;
+import com.example.rideshare_rest.entity.OutboxEventEntity;
+import com.example.rideshare_rest.storage.OutboxEventRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.UUID;
 
@@ -17,12 +22,15 @@ public class RideEventPublisher {
     private static final Logger log = LoggerFactory.getLogger(RideEventPublisher.class);
     private static final String SOURCE = "rideshare-backend";
 
-    private final RabbitTemplate rabbitTemplate;
+    private final OutboxEventRepository outbox;
+    private final JsonMapper jsonMapper;
 
-    public RideEventPublisher(RabbitTemplate rabbitTemplate) {
-        this.rabbitTemplate = rabbitTemplate;
+    public RideEventPublisher(OutboxEventRepository outbox, JsonMapper jsonMapper) {
+        this.outbox = outbox;
+        this.jsonMapper = jsonMapper;
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
     public void publishCreated(RideResponse ride) {
         var event = new RideEvent.Created(
                 ride.getId(),
@@ -36,9 +44,10 @@ public class RideEventPublisher {
                 ride.getStatus().toString(),
                 ride.getPrice()
         );
-        send(RoutingKeys.RIDE_CREATED, event);
+        enqueue(RoutingKeys.RIDE_CREATED, event);
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
     public void publishUpdated(RideResponse ride) {
         var event = new RideEvent.Updated(
                 ride.getId(),
@@ -51,9 +60,10 @@ public class RideEventPublisher {
                 ride.getStatus().toString(),
                 ride.getPrice()
         );
-        send(RoutingKeys.RIDE_UPDATED, event);
+        enqueue(RoutingKeys.RIDE_UPDATED, event);
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
     public void publishDeleted(RideResponse ride) {
         var event = new RideEvent.Deleted(
                 ride.getId(),
@@ -63,18 +73,22 @@ public class RideEventPublisher {
                 ride.getDepartureTime(),
                 ride.getArrivalTime()
         );
-        send(RoutingKeys.RIDE_DELETED, event);
+        enqueue(RoutingKeys.RIDE_DELETED, event);
     }
 
-    private void send(String routingKey, RideEvent event) {
-        try {
-            String correlationId = UUID.randomUUID().toString();
-            EventEnvelope<RideEvent> envelope = EventEnvelope.wrap(event, SOURCE, routingKey, correlationId);
+    private void enqueue(String routingKey, RideEvent event) {
+        String requestId = MDC.get("requestId");
+        String correlationId = (requestId != null && !requestId.isBlank()) ? requestId : UUID.randomUUID().toString();
+        EventEnvelope<RideEvent> envelope = EventEnvelope.wrap(event, SOURCE, routingKey, correlationId);
+        UUID eventId = UUID.fromString(envelope.eventMetadata().eventId());
 
-            rabbitTemplate.convertAndSend(RoutingKeys.EXCHANGE, routingKey, envelope);
-            log.info("Событие поездки отправлено: {} [eventId={}]", routingKey, envelope.eventMetadata().eventId());
-        } catch (Exception e) {
-            log.error("Не удалось отправить событие поездки {}: {}", routingKey, e.getMessage());
-        }
+        outbox.save(new OutboxEventEntity(
+                eventId,
+                routingKey,
+                routingKey,
+                jsonMapper.writeValueAsString(envelope),
+                envelope.eventMetadata().timestamp()
+        ));
+        log.info("Событие записано в Outbox: {} [eventId={}]", routingKey, eventId);
     }
 }
