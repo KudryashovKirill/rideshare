@@ -1,2 +1,4 @@
 /mvnw text eol=lf
 *.cmd text eol=crlf
+/Jenkinsfile text eol=lf
+/scripts/smoke-health.sh text eol=lf

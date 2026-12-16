@@ -327,6 +327,18 @@ services:
       timeout: 3s
       retries: 20
 
+  jenkins:
+    profiles: [ci]
+    build: ./infra/jenkins
+    restart: unless-stopped
+    environment:
+      JAVA_OPTS: "-Djenkins.install.runSetupWizard=false"
+    ports:
+      - "127.0.0.1:8090:8080"
+    volumes:
+      - jenkins-home:/var/jenkins_home
+      - .:/rideshare-source:ro
+
 volumes:
   postgres-data:
   redis-data:
@@ -337,3 +349,4 @@ volumes:
   loki-data:
   alloy-data:
   audit-postgres-data:
+  jenkins-home:

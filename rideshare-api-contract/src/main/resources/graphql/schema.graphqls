@@ -1,0 +1,168 @@
+scalar DateTime
+scalar Date
+
+enum RideStatus {
+    ACTIVE
+    FULL
+    CANCELED
+    COMPLETED
+}
+
+enum BookingStatus {
+    PENDING
+    CONFIRMED
+    REJECTED
+}
+
+type User {
+    id: ID!
+    firstName: String!
+    lastName: String!
+    fullName: String!
+    email: String!
+    birthDate: Date
+
+    bookings(page: Int = 0, size: Int = 20): BookingConnection!
+}
+
+type Ride {
+    id: ID!
+    driver: User!
+    departureCity: String!
+    arrivalCity: String!
+    departureTime: DateTime!
+    arrivalTime: DateTime!
+    totalSeats: Int!
+    freeSeats: Int!
+    status: RideStatus!
+    price: Int!
+
+    bookings(page: Int = 0, size: Int = 20): BookingConnection!
+}
+
+type Booking {
+    id: ID!
+    ride: Ride!
+    passenger: User!
+    status: BookingStatus!
+    requestedSeats: Int!
+}
+
+type UserConnection {
+     content: [User!]!
+     pageInfo: PageInfo!
+     totalElements: Int!
+}
+
+type BookingConnection {
+     content: [Booking!]!
+     pageInfo: PageInfo!
+     totalElements: Int!
+}
+
+type RideConnection {
+     content: [Ride!]!
+     pageInfo: PageInfo!
+     totalElements: Int!
+}
+
+type PageInfo {
+    pageNumber: Int!
+    pageSize: Int!
+    totalPages: Int!
+    last: Boolean!
+}
+
+input CreateUserInput{
+    firstName: String!
+    lastName: String!
+    email: String!
+    birthDate: Date!
+}
+
+input UpdateUserInput {
+    firstName: String!
+    lastName: String!
+    email: String!
+    birthDate: Date!
+}
+
+input CreateRideInput {
+    driverId: ID!
+    departureCity: String!
+    arrivalCity: String!
+    departureTime: DateTime!
+    arrivalTime: DateTime!
+    totalSeats: Int!
+    freeSeats: Int!
+    status: RideStatus!
+    price: Int!
+}
+
+input UpdateRideInput {
+    departureCity: String!
+    arrivalCity: String!
+    departureTime: DateTime!
+    arrivalTime: DateTime!
+    totalSeats: Int!
+    freeSeats: Int!
+    status: RideStatus!
+    price: Int!
+}
+
+input CreateBookingInput {
+    rideId: ID!
+    passengerId: ID!
+    status: BookingStatus!
+    requestedSeats: Int!
+}
+
+input UpdateBookingInput {
+    status: BookingStatus!
+    requestedSeats: Int!
+}
+
+input RideFilter {
+    driverId: ID
+    departureCity: String
+    arrivalCity: String
+    freeSeats: Int
+}
+
+input BookingFilter {
+    status: BookingStatus
+}
+
+type Query {
+    user(id: ID!): User
+
+    users(page: Int = 0, size: Int = 20): UserConnection!
+
+    ride(id: ID!): Ride
+
+    rides(filter: RideFilter, page: Int = 0, size: Int = 20): RideConnection!
+
+    booking(id: ID!): Booking
+
+    bookings(filter: BookingFilter, page: Int = 0, size: Int = 20): BookingConnection!
+}
+
+type Mutation {
+    createUser(input: CreateUserInput!): User!
+
+    updateUser(id: ID!, input: UpdateUserInput!): User!
+
+    deleteUser(id: ID!): Boolean!
+
+    createRide(input: CreateRideInput!): Ride!
+
+    updateRide(id: ID!, input: UpdateRideInput!): Ride!
+
+    deleteRide(id: ID!): Boolean!
+
+    createBooking(input: CreateBookingInput!): Booking!
+
+    updateBooking(id: ID!, input: UpdateBookingInput!): Booking!
+
+    deleteBooking(id: ID!): Boolean!
+}
