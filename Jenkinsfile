@@ -32,7 +32,12 @@ test -f rideshare-api-contract/pom.xml
 
         stage('Build with Maven') {
             steps {
-                sh 'sh ./mvnw -B -ntp -DskipTests clean package'
+                sh 'sh ./mvnw -B -ntp clean verify'
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: '**/target/surefire-reports/TEST-*.xml', allowEmptyArchive: true
+                }
             }
         }
 

@@ -1,7 +1,7 @@
 param(
     [string]$Issuer = 'http://localhost:8085/realms/rideshare',
-    [string]$ClientId = 'rideshare-service',
-    [string]$ClientSecret = 'rideshare-service-secret'
+    [string]$ClientId = 'rideshare-service-client',
+    [string]$ClientSecret = $env:SERVICE_CLIENT_SECRET
 )
 $ErrorActionPreference = 'Stop'
 

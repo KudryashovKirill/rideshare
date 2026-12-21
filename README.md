@@ -1,8 +1,24 @@
 # Rideshare
 
+Для запуска архивного проекта на Windows начните с [START-WINDOWS.md](START-WINDOWS.md). Коллекция и план демонстрации находятся в [postman/README.md](postman/README.md).
+
+## Локальные учётные данные
+
+При новой установке скопируйте `.env.example` в `.env` и заполните каждую строку отдельным случайным значением. Docker Compose читает этот файл автоматически. Для Maven и диагностических скриптов, запущенных вне Docker, задайте нужные переменные в окружении оболочки. На существующей установке используйте значения, уже настроенные в базах, брокере и Keycloak. Изменение файла само по себе не меняет пароли в сохранённых данных.
+
 ## Jenkins
 
-Команды ниже выполняются из корня проекта.
+Команды ниже выполняются из корня проекта. На новой установке один раз подготовьте тестовые базы и виртуальный хост в штатных контейнерах. Они сохраняются между перезапусками.
+
+```sh
+docker compose up -d --wait postgres audit-postgres rabbitmq
+docker compose exec -T postgres createdb -U postgres rideshare_ci
+docker compose exec -T audit-postgres createdb -U audit audit_ci
+docker compose exec -T rabbitmq rabbitmqctl add_vhost rideshare-ci
+docker compose exec -T rabbitmq rabbitmqctl set_permissions -p rideshare-ci guest ".*" ".*" ".*"
+```
+
+Для запуска Jenkins выполните:
 
 ```sh
 docker compose up -d --build jenkins
@@ -18,8 +34,8 @@ docker compose exec -T jenkins cat /var/jenkins_home/secrets/rideshare-admin-pas
 Задание `rideshare-build` создаётся автоматически. При каждом запуске Jenkins оно
 копирует текущие исходники в рабочую папку Jenkins, собирает все модули Maven
 на Java 21 и сохраняет JAR в разделе **Artifacts**. Сборка включает локальные
-правки. Maven запускается с `-DskipTests`, поэтому сборку можно выполнить отдельно
-от сервисов, необходимых интеграционным тестам.
+правки. Jenkins выполняет `clean verify` и публикует отчёты JUnit.
+Jenkins ждёт готовности `postgres`, `audit-postgres` и `rabbitmq`. Тесты используют базы `rideshare_ci`, `audit_ci` и виртуальный хост RabbitMQ `rideshare-ci`.
 
 Чтобы проверить повторную сборку исходников без новых коммитов, перезапустите Jenkins
 и проверьте, что в истории задания появился новый номер.

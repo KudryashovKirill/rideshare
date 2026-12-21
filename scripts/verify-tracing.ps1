@@ -20,7 +20,7 @@ if (-not $action) { throw 'Не найдена форма входа Keycloak. �
 $loginCookies = ($loginPage.Headers['Set-Cookie'] | ForEach-Object { ($_ -split ';')[0] }) -join '; '
 $null = Invoke-WebRequest -WebSession $browser -Method Post -Uri $action `
     -Headers @{Cookie = $loginCookies} -ContentType 'application/x-www-form-urlencoded' `
-    -Body @{username = 'editor'; password = 'editor'}
+    -Body @{username = 'editor'; password = $env:EDITOR_PASSWORD}
 $null = $browser.Headers.Remove('Cookie')
 
 $me = Invoke-RestMethod -WebSession $browser -Uri "$GatewayUrl/bff/me"

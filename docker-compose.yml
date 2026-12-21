@@ -17,7 +17,7 @@ services:
     environment:
       POSTGRES_DB: rideshare_db
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${REST_DB_PASSWORD:?Set REST_DB_PASSWORD in .env}
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -34,7 +34,7 @@ services:
       - "15672:15672"
     environment:
       RABBITMQ_DEFAULT_USER: guest
-      RABBITMQ_DEFAULT_PASS: guest
+      RABBITMQ_DEFAULT_PASS: ${RABBIT_PASSWORD:?Set RABBIT_PASSWORD in .env}
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "check_running"]
       interval: 10s
@@ -47,7 +47,14 @@ services:
     command: start-dev --import-realm
     environment:
       KEYCLOAK_ADMIN: admin
-      KEYCLOAK_ADMIN_PASSWORD: admin-dev-only
+      KEYCLOAK_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD:?Set KC_ADMIN_PASSWORD in .env}
+      BFF_CLIENT_SECRET: ${BFF_CLIENT_SECRET:?Set BFF_CLIENT_SECRET in .env}
+      SERVICE_CLIENT_SECRET: ${SERVICE_CLIENT_SECRET:?Set SERVICE_CLIENT_SECRET in .env}
+      AUDITOR_CLIENT_SECRET: ${AUDITOR_CLIENT_SECRET:?Set AUDITOR_CLIENT_SECRET in .env}
+      OTHER_CLIENT_SECRET: ${OTHER_CLIENT_SECRET:?Set OTHER_CLIENT_SECRET in .env}
+      STUDENT_PASSWORD: ${STUDENT_PASSWORD:?Set STUDENT_PASSWORD in .env}
+      EDITOR_PASSWORD: ${EDITOR_PASSWORD:?Set EDITOR_PASSWORD in .env}
+      OPERATOR_PASSWORD: ${OPERATOR_PASSWORD:?Set OPERATOR_PASSWORD in .env}
       KC_HOSTNAME: "localhost"
       KC_HOSTNAME_PORT: "8085"
       KC_HOSTNAME_STRICT_HTTPS: "false"
@@ -123,7 +130,7 @@ services:
       - alertmanager-data:/alertmanager
 
   prometheus:
-    image: prom/prometheus:v3.5.0
+    image: prom/prometheus:v3.5.1
     container_name: rideshare-prometheus
     command:
       - --config.file=/etc/prometheus/prometheus.yml
@@ -141,7 +148,7 @@ services:
     container_name: rideshare-grafana
     environment:
       GF_SECURITY_ADMIN_USER: admin
-      GF_SECURITY_ADMIN_PASSWORD: admin-dev-only
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?Set GRAFANA_PASSWORD in .env}
     ports:
       - "127.0.0.1:3000:3000"
     volumes:
@@ -166,6 +173,7 @@ services:
       - MANAGEMENT_SERVER_PORT=9081
       - MANAGEMENT_SERVER_ADDRESS=0.0.0.0
       - LOG_DIR=/runtime-logs
+      - SPRING_RABBITMQ_PASSWORD=${RABBIT_PASSWORD:?Set RABBIT_PASSWORD in .env}
       - SPRING_RABBITMQ_HOST=rabbitmq
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=http://localhost:8085/realms/rideshare
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/rideshare/protocol/openid-connect/certs
@@ -174,7 +182,7 @@ services:
       - MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT=http://otel-collector:4318/v1/traces
       - SPRING_DATASOURCE_URL=jdbc:postgresql://audit-postgres:5432/audit
       - SPRING_DATASOURCE_USERNAME=audit
-      - SPRING_DATASOURCE_PASSWORD=audit-dev-only
+      - SPRING_DATASOURCE_PASSWORD=${AUDIT_DB_PASSWORD:?Set AUDIT_DB_PASSWORD in .env}
       - SPRING_FLYWAY_ENABLED=true
       - SPRING_FLYWAY_LOCATIONS=classpath:db/migration
     depends_on:
@@ -191,7 +199,7 @@ services:
     build: ./rideshare-rest-graphQL
     container_name: rideshare-api-gateway
     ports:
-      - "8080:8080"
+      - "${RIDESHARE_HOST_PORT:-8080}:8080"
       - "9080:9080"
     volumes:
       - ./runtime-logs:/runtime-logs
@@ -200,10 +208,14 @@ services:
       - MANAGEMENT_SERVER_PORT=9080
       - MANAGEMENT_SERVER_ADDRESS=0.0.0.0
       - LOG_DIR=/runtime-logs
+      - SPRING_RABBITMQ_PASSWORD=${RABBIT_PASSWORD:?Set RABBIT_PASSWORD in .env}
       - SPRING_RABBITMQ_HOST=rabbitmq
       - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/rideshare_db
+      - STUDENT_PASSWORD=${STUDENT_PASSWORD:?Set STUDENT_PASSWORD in .env}
+      - EDITOR_PASSWORD=${EDITOR_PASSWORD:?Set EDITOR_PASSWORD in .env}
+      - OPERATOR_PASSWORD=${OPERATOR_PASSWORD:?Set OPERATOR_PASSWORD in .env}
       - SPRING_DATASOURCE_USERNAME=postgres
-      - SPRING_DATASOURCE_PASSWORD=postgres
+      - SPRING_DATASOURCE_PASSWORD=${REST_DB_PASSWORD:?Set REST_DB_PASSWORD in .env}
       - SPRING_FLYWAY_ENABLED=true
       - SPRING_FLYWAY_LOCATIONS=classpath:db/migration
       - SPRING_FLYWAY_BASELINE_ON_MIGRATE=true
@@ -214,7 +226,7 @@ services:
       - SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_JWK_SET_URI=http://keycloak:8080/realms/rideshare/protocol/openid-connect/certs
       - SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_AUDIT_PROVIDER=keycloak
       - SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_AUDIT_CLIENT_ID=rideshare-service-client
-      - SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_AUDIT_CLIENT_SECRET=rideshare-service-secret
+      - SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_AUDIT_CLIENT_SECRET=${SERVICE_CLIENT_SECRET:?Set SERVICE_CLIENT_SECRET in .env}
       - SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_AUDIT_AUTHORIZATION_GRANT_TYPE=client_credentials
       - SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_AUDIT_SCOPE=openid
       - SERVICES_AUDIT_URL=http://toxiproxy:8666
@@ -241,6 +253,7 @@ services:
     ports:
       - "8084:8084"
     environment:
+      - SPRING_RABBITMQ_PASSWORD=${RABBIT_PASSWORD:?Set RABBIT_PASSWORD in .env}
       - SPRING_RABBITMQ_HOST=rabbitmq
       - MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED=false
       - MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT=http://otel-collector:4318/v1/traces
@@ -253,8 +266,9 @@ services:
     container_name: rideshare-grpc-server
     ports:
       - "8083:8083"
-      - "9095:9090" # 9090 хоста отдан Prometheus, наружу выставлен 9095
+      - "9095:9090"
     environment:
+      - SPRING_RABBITMQ_PASSWORD=${RABBIT_PASSWORD:?Set RABBIT_PASSWORD in .env}
       - SPRING_RABBITMQ_HOST=rabbitmq
       - MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED=false
       - SPRING_AUTOCONFIGURE_EXCLUDE=org.springframework.boot.actuate.autoconfigure.metrics.export.otlp.OtlpMetricsExportAutoConfiguration
@@ -269,6 +283,7 @@ services:
     ports:
       - "8082:8082"
     environment:
+      - SPRING_RABBITMQ_PASSWORD=${RABBIT_PASSWORD:?Set RABBIT_PASSWORD in .env}
       - SPRING_RABBITMQ_HOST=rabbitmq
       - GRPC_CLIENT_ANALYTICS_SERVER_HOST=grpc-server
       - GRPC_CLIENT_ANALYTICS_SERVER_PORT=9090
@@ -290,6 +305,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
+      - SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_CLIENT_SECRET=${BFF_CLIENT_SECRET:?Set BFF_CLIENT_SECRET in .env}
       - SERVER_PORT=8088
       - MANAGEMENT_SERVER_PORT=9088
       - MANAGEMENT_SERVER_ADDRESS=0.0.0.0
@@ -315,7 +331,7 @@ services:
     container_name: rideshare-audit-postgres
     environment:
       POSTGRES_USER: audit
-      POSTGRES_PASSWORD: audit-dev-only
+      POSTGRES_PASSWORD: ${AUDIT_DB_PASSWORD:?Set AUDIT_DB_PASSWORD in .env}
       POSTGRES_DB: audit
     ports:
       - "127.0.0.1:${AUDIT_DB_PORT:-5433}:5432"
@@ -328,11 +344,27 @@ services:
       retries: 20
 
   jenkins:
+    depends_on:
+      audit-postgres:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     profiles: [ci]
     build: ./infra/jenkins
     restart: unless-stopped
     environment:
+      REST_DB_PASSWORD: ${REST_DB_PASSWORD:?Set REST_DB_PASSWORD in .env}
+      AUDIT_DB_PASSWORD: ${AUDIT_DB_PASSWORD:?Set AUDIT_DB_PASSWORD in .env}
+      BFF_CLIENT_SECRET: ${BFF_CLIENT_SECRET:?Set BFF_CLIENT_SECRET in .env}
+      SERVICE_CLIENT_SECRET: ${SERVICE_CLIENT_SECRET:?Set SERVICE_CLIENT_SECRET in .env}
+      SPRING_RABBITMQ_PASSWORD: ${RABBIT_PASSWORD:?Set RABBIT_PASSWORD in .env}
       JAVA_OPTS: "-Djenkins.install.runSetupWizard=false"
+      AUDIT_TEST_DB_URL: jdbc:postgresql://audit-postgres:5432/audit_ci
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_VIRTUAL_HOST: rideshare-ci
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/rideshare_ci
     ports:
       - "127.0.0.1:8090:8080"
     volumes:

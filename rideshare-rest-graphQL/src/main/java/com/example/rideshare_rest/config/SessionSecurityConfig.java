@@ -1,5 +1,6 @@
 package com.example.rideshare_rest.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -74,20 +75,23 @@ public class SessionSecurityConfig {
     }
 
     @Bean
-    public UserDetailsService users(PasswordEncoder encoder) {
+    public UserDetailsService users(PasswordEncoder encoder,
+                                    @Value("${STUDENT_PASSWORD}") String passengerPassword,
+                                    @Value("${EDITOR_PASSWORD}") String driverPassword,
+                                    @Value("${OPERATOR_PASSWORD}") String operatorPassword) {
         return new InMemoryUserDetailsManager(
                 User.withUsername("passenger")
-                        .password(encoder.encode("password"))
+                        .password(encoder.encode(passengerPassword))
                         .roles("READER")
                         .build(),
 
                 User.withUsername("driver")
-                        .password(encoder.encode("password"))
+                        .password(encoder.encode(driverPassword))
                         .roles("READER", "EDITOR")
                         .build(),
 
                 User.withUsername("operator")
-                        .password(encoder.encode("password"))
+                        .password(encoder.encode(operatorPassword))
                         .roles("READER", "EDITOR", "OPERATOR")
                         .build()
         );

@@ -29,7 +29,7 @@
       "protocol": "openid-connect",
       "enabled": true,
       "clientAuthenticatorType": "client-secret",
-      "secret": "rideshare-bff-secret",
+      "secret": "${BFF_CLIENT_SECRET}",
       "publicClient": false,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
@@ -67,7 +67,7 @@
       "protocol": "openid-connect",
       "enabled": true,
       "clientAuthenticatorType": "client-secret",
-      "secret": "rideshare-service-secret",
+      "secret": "${SERVICE_CLIENT_SECRET}",
       "publicClient": false,
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": false,
@@ -94,7 +94,7 @@
       "protocol": "openid-connect",
       "enabled": true,
       "clientAuthenticatorType": "client-secret",
-      "secret": "rideshare-auditor-secret",
+      "secret": "${AUDITOR_CLIENT_SECRET}",
       "publicClient": false,
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": false,
@@ -121,7 +121,7 @@
       "protocol": "openid-connect",
       "enabled": true,
       "clientAuthenticatorType": "client-secret",
-      "secret": "rideshare-other-secret",
+      "secret": "${OTHER_CLIENT_SECRET}",
       "publicClient": false,
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": false,
@@ -183,7 +183,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "student",
+          "value": "${STUDENT_PASSWORD}",
           "temporary": false
         }
       ],
@@ -201,7 +201,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "editor",
+          "value": "${EDITOR_PASSWORD}",
           "temporary": false
         }
       ],
@@ -220,7 +220,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "operator",
+          "value": "${OPERATOR_PASSWORD}",
           "temporary": false
         }
       ],

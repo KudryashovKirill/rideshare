@@ -3,7 +3,7 @@ set -euo pipefail
 
 GATEWAY_URL="${GATEWAY_URL:-http://localhost:8088}"
 USERNAME="${1:-editor}"
-PASSWORD="${2:-editor-dev-only}"
+PASSWORD="${2:-${EDITOR_PASSWORD:?Set EDITOR_PASSWORD}}"
 
 COOKIE_JAR=$(mktemp)
 trap 'rm -f "$COOKIE_JAR"' EXIT

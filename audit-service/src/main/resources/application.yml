@@ -5,7 +5,7 @@ spring:
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/audit}
     username: ${SPRING_DATASOURCE_USERNAME:audit}
-    password: ${SPRING_DATASOURCE_PASSWORD:audit-dev-only}
+    password: ${AUDIT_DB_PASSWORD}
 
   jpa:
     hibernate:
@@ -27,7 +27,7 @@ spring:
     host: localhost
     port: 5672
     username: guest
-    password: guest
+    password: ${RABBIT_PASSWORD}
 
     listener:
       simple:

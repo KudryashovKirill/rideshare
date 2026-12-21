@@ -33,7 +33,7 @@ $null = & "$PSScriptRoot/generate-traffic.ps1" -Count 15 -IntervalMs 100
 
 # 4. Проверка источников в Grafana
 Write-Host '3. Проверка источников данных Grafana...' -ForegroundColor Cyan
-$auth = 'Basic ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('admin:admin-dev-only'))
+$auth = 'Basic ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("admin:$env:GRAFANA_PASSWORD"))
 $sources = @(Invoke-RestMethod -Headers @{Authorization = $auth} http://localhost:3000/api/datasources)
 foreach ($uid in @('prometheus', 'loki', 'tempo')) {
     if ($uid -notin $sources.uid) { throw "В Grafana нет datasource $uid." }

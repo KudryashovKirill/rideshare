@@ -38,34 +38,17 @@ fi
 
 echo "Action URL найден: $ACTION_URL"
 
-# 1.4 Пробуем войти под тестовыми учетными записями
-AUTH_SUCCESS=false
-for CRED in "editor:editor" "driver:driver" "operator:operator" "driver:password" "passenger:passenger"; do
-  U="${CRED%%:*}"
-  P="${CRED##*:}"
-
-  KC_RESP=$(curl -s -i -b "$COOKIE_JAR" -c "$COOKIE_JAR" \
-    --data-urlencode "username=$U" \
-    --data-urlencode "password=$P" \
-    --data-urlencode "credentialId=" \
-    "$ACTION_URL")
-
-  CODE_URL=$(echo "$KC_RESP" | grep -i "^location:" | tr -d '\r' | awk '{print $2}')
-
-  if [[ "$CODE_URL" == *"login/oauth2/code/keycloak"* ]]; then
-    AUTH_SUCCESS=true
-    echo "✅ Keycloak выдал authorization code для пользователя '$U'."
-
-    # Завершаем OAuth exchange (GET запрос на callback Gateway)
-    curl -s -b "$COOKIE_JAR" -c "$COOKIE_JAR" "$CODE_URL" > /dev/null
-    break
-  fi
-done
-
-if [ "$AUTH_SUCCESS" != "true" ]; then
-  echo "❌ Ошибка: Не удалось авторизоваться ни под одним пользователем в Keycloak."
+# 1.4 Вход под тестовой учетной записью
+KC_RESP=$(curl -s -i -b "$COOKIE_JAR" -c "$COOKIE_JAR" \
+  --data-urlencode "username=editor" \
+  --data-urlencode "password=${EDITOR_PASSWORD:?Set EDITOR_PASSWORD}" \
+  --data-urlencode "credentialId=" "$ACTION_URL")
+CODE_URL=$(echo "$KC_RESP" | awk 'tolower($1) == "location:" {sub(/\r$/, "", $2); print $2}')
+if [[ "$CODE_URL" != *"login/oauth2/code/keycloak"* ]]; then
+  echo "Не удалось авторизоваться в Keycloak."
   exit 1
 fi
+curl -s -b "$COOKIE_JAR" -c "$COOKIE_JAR" "$CODE_URL" > /dev/null
 
 echo "=== 2. Проверка и получение Ride ID ==="
 # 2.1 Пробуем получить ID через REST API (поддерживает и массив, и Page<Ride> с полем content)

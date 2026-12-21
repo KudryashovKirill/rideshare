@@ -1,0 +1,1056 @@
+{
+  "info": {
+    "name": "Rideshare · демонстрация за 20 запросов",
+    "description": "Локальный учебный стенд. Запустите всю коллекцию в Collection Runner, 1 итерация, Delay 500 ms. Два сценария: поездка с идемпотентностью и бронирование с аудитом. JWT, UUID и даты создаются автоматически. HTTP 400, 401 и 403 — ожидаемые проверки. Каждый запуск создаёт отдельные тестовые записи.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "variable": [
+    {
+      "key": "api_url",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "gateway_url",
+      "value": "http://localhost:8088",
+      "type": "string"
+    },
+    {
+      "key": "audit_url",
+      "value": "http://localhost:8081",
+      "type": "string"
+    },
+    {
+      "key": "keycloak_url",
+      "value": "http://localhost:8085",
+      "type": "string"
+    },
+    {
+      "key": "grafana_url",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "prometheus_url",
+      "value": "http://localhost:9090",
+      "type": "string"
+    },
+    {
+      "key": "bff_client_id",
+      "value": "rideshare-bff",
+      "type": "string"
+    },
+    {
+      "key": "bff_client_secret",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "redirect_uri",
+      "value": "http://localhost:8088/login/oauth2/code/keycloak",
+      "type": "string"
+    },
+    {
+      "key": "redirect_uri_encoded",
+      "value": "http%3A%2F%2Flocalhost%3A8088%2Flogin%2Foauth2%2Fcode%2Fkeycloak",
+      "type": "string"
+    },
+    {
+      "key": "operator_username",
+      "value": "operator",
+      "type": "string"
+    },
+    {
+      "key": "operator_password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "service_client_id",
+      "value": "rideshare-service-client",
+      "type": "string"
+    },
+    {
+      "key": "service_client_secret",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 · Готовность стенда",
+      "description": "Проверка API, Gateway и Grafana. HTTP 401 для запроса без JWT является ожидаемым.",
+      "item": [
+        {
+          "name": "01 · Rideshare REST / readyz",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{api_url}}/readyz",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const unique = pm.variables.replaceIn('{{$guid}}').replace(/-/g, '');",
+                  "pm.collectionVariables.set('demo_run', unique);",
+                  "pm.collectionVariables.set('idempotency_key', pm.variables.replaceIn('{{$guid}}'));",
+                  "pm.collectionVariables.set('ride_request_id', pm.variables.replaceIn('{{$guid}}'));",
+                  "pm.collectionVariables.set('departure_time', new Date(Date.now() + 48 * 3600000).toISOString().slice(0, 19));",
+                  "pm.collectionVariables.set('arrival_time', new Date(Date.now() + 52 * 3600000).toISOString().slice(0, 19));",
+                  "['driver_id', 'passenger_id', 'ride_id', 'booking_id', 'operator_token', 'service_token'].forEach(function (key) {",
+                  "    pm.collectionVariables.unset(key);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Сервис готов\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.eql('UP');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 · Gateway / readyz",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway_url}}/readyz",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Сервис готов\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.eql('UP');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 · Grafana / health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{grafana_url}}/api/health",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"База Grafana доступна\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.database).to.eql('ok');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 · Без JWT доступ закрыт",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{api_url}}/api/rides",
+            "description": "Ожидаемый отказ анонимному клиенту.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 · Вход в Keycloak",
+      "description": "Три шага Authorization Code + PKCE с локальным пользователем operator. Токен сохранится автоматически.",
+      "item": [
+        {
+          "name": "01 · Открыть вход — operator",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{keycloak_url}}/realms/rideshare/protocol/openid-connect/auth?client_id={{bff_client_id}}&response_type=code&scope=openid&redirect_uri={{redirect_uri_encoded}}&state={{operator_state}}&code_challenge={{operator_challenge}}&code_challenge_method=S256&prompt=login",
+            "description": "Authorization Code + PKCE, выдача state и challenge. Изолированная локальная сессия входа.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const state = pm.variables.replaceIn('{{$guid}}');",
+                  "const verifier = pm.variables.replaceIn('{{$guid}}') + pm.variables.replaceIn('{{$guid}}');",
+                  "pm.collectionVariables.set('operator_state', state);",
+                  "pm.collectionVariables.set('operator_verifier', verifier);",
+                  "pm.collectionVariables.unset('operator_token');",
+                  "function saveChallenge(base64) {",
+                  "    pm.collectionVariables.set('operator_challenge', base64.replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, ''));",
+                  "}",
+                  "if (typeof crypto !== 'undefined' && crypto.subtle) {",
+                  "    const Buffer = require('buffer').Buffer;",
+                  "    const timer = setTimeout(function () { throw new Error('PKCE SHA-256 timeout'); }, 10000);",
+                  "    crypto.subtle.digest('SHA-256', Buffer.from(verifier, 'utf8')).then(function (hash) {",
+                  "        saveChallenge(Buffer.from(new Uint8Array(hash)).toString('base64'));",
+                  "        clearTimeout(timer);",
+                  "    });",
+                  "} else {",
+                  "    // Newman 6 uses the legacy sandbox; current Postman uses Web Crypto above.",
+                  "    const legacy = require('crypto-js');",
+                  "    saveChallenge(legacy.SHA256(verifier).toString(legacy.enc.Base64));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Форма входа Keycloak и локальный адрес обработчика\", function () {",
+                  "    const form = pm.response.text().match(/<form\\b[^>]*\\bid=[\"']kc-form-login[\"'][^>]*>/i);",
+                  "    pm.expect(form, 'Keycloak login form').to.not.equal(null);",
+                  "    const action = form[0].match(/\\baction=[\"']([^\"']+)[\"']/i);",
+                  "    pm.expect(action, 'form action').to.not.equal(null);",
+                  "    const url = action[1].replace(/&amp;/g, '&');",
+                  "    pm.expect(url.startsWith(pm.variables.get('keycloak_url') + '/realms/rideshare/login-actions/authenticate?')).to.be.true;",
+                  "    pm.collectionVariables.set('operator_login_action', url);",
+                  "    const cookies = pm.response.headers.all().filter(h => h.key.toLowerCase() === 'set-cookie').map(h => h.value.split(';')[0]).join('; ');",
+                  "    pm.expect(cookies).to.include('AUTH_SESSION_ID=');",
+                  "    pm.collectionVariables.set('operator_login_cookies', cookies);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "02 · Войти — operator",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              },
+              {
+                "key": "Cookie",
+                "value": "{{operator_login_cookies}}"
+              }
+            ],
+            "url": "{{operator_login_action}}",
+            "description": "Локальная форма тестового пользователя Keycloak. Перенаправление перехватывается, cookie из предыдущего шага передаётся автоматически.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{operator_username}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{operator_password}}",
+                  "type": "text"
+                },
+                {
+                  "key": "credentialId",
+                  "value": "",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 302\", function () {",
+                  "    pm.response.to.have.status(302);",
+                  "});",
+                  "pm.test(\"Редирект содержит верный state и authorization code\", function () {",
+                  "    const location = pm.response.headers.get('Location');",
+                  "    const redirect = pm.variables.get('redirect_uri');",
+                  "    pm.expect(location).to.be.a('string');",
+                  "    pm.expect(location.startsWith(redirect + '?')).to.be.true;",
+                  "    const params = {};",
+                  "    location.slice(redirect.length + 1).split('&').forEach(function (pair) {",
+                  "        const i = pair.indexOf('=');",
+                  "        if (i !== -1) params[decodeURIComponent(pair.slice(0, i))] = decodeURIComponent(pair.slice(i + 1));",
+                  "    });",
+                  "    pm.expect(params.state).to.eql(pm.collectionVariables.get('operator_state'));",
+                  "    pm.expect(params.code).to.be.a('string').and.not.empty;",
+                  "    pm.collectionVariables.set('operator_code', params.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 · Получить access token — operator",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "url": "{{keycloak_url}}/realms/rideshare/protocol/openid-connect/token",
+            "description": "Обменивает одноразовый код с code_verifier и клиентским секретом локального BFF.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "authorization_code",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{bff_client_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "{{bff_client_secret}}",
+                  "type": "text"
+                },
+                {
+                  "key": "redirect_uri",
+                  "value": "{{redirect_uri}}",
+                  "type": "text"
+                },
+                {
+                  "key": "code",
+                  "value": "{{operator_code}}",
+                  "type": "text"
+                },
+                {
+                  "key": "code_verifier",
+                  "value": "{{operator_verifier}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Получен JWT для нужной роли и audience rideshare-service\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.access_token).to.be.a('string').and.not.empty;",
+                  "    const claims = JSON.parse(require('buffer').Buffer.from(data.access_token.split('.')[1], 'base64').toString('utf8'));",
+                  "    const audience = Array.isArray(claims.aud) ? claims.aud : [claims.aud];",
+                  "    pm.expect(audience).to.include('rideshare-service');",
+                  "    pm.expect(claims.realm_access.roles).to.include('operator');",
+                  "    pm.collectionVariables.set('operator_token', data.access_token);",
+                  "    pm.collectionVariables.unset('operator_code');",
+                  "    pm.collectionVariables.unset('operator_verifier');",
+                  "    pm.collectionVariables.unset('operator_login_action');",
+                  "    pm.collectionVariables.unset('operator_login_cookies');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 · Сценарий 1 — создание поездки",
+      "description": "Два пользователя, проверка JSON, создание поездки и повтор с тем же Idempotency-Key.",
+      "item": [
+        {
+          "name": "01 · Создать водителя",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{api_url}}/api/users",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Demo\",\n  \"lastName\": \"Driver\",\n  \"email\": \"driver-{{demo_run}}@example.test\",\n  \"birthDate\": \"1992-03-15\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"Возвращён UUID и сохранён для следующего шага\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.id).to.match(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);",
+                  "    pm.collectionVariables.set('driver_id', data.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 · Создать пассажира",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{api_url}}/api/users",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Demo\",\n  \"lastName\": \"Passenger\",\n  \"email\": \"passenger-{{demo_run}}@example.test\",\n  \"birthDate\": \"1998-06-22\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"Возвращён UUID и сохранён для следующего шага\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.id).to.match(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);",
+                  "    pm.collectionVariables.set('passenger_id', data.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 · Невалидный JSON пользователя",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{api_url}}/api/users",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"\",\n  \"lastName\": \"Driver\",\n  \"email\": \"driver-{{demo_run}}@example.test\",\n  \"birthDate\": \"1992-03-15\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Ответ содержит ошибки валидации\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.eql(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 · Создать поездку с Idempotency-Key",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotency_key}}"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{ride_request_id}}"
+              }
+            ],
+            "url": "{{api_url}}/api/rides/idempotent",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"driverId\": \"{{driver_id}}\",\n  \"departureCity\": \"Москва\",\n  \"arrivalCity\": \"Санкт-Петербург\",\n  \"departureTime\": \"{{departure_time}}\",\n  \"arrivalTime\": \"{{arrival_time}}\",\n  \"totalSeats\": 4,\n  \"freeSeats\": 4,\n  \"status\": \"ACTIVE\",\n  \"price\": 1500\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"Возвращён UUID и сохранён для следующего шага\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.id).to.match(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);",
+                  "    pm.collectionVariables.set('ride_id', data.id);",
+                  "});",
+                  "pm.test(\"Первичное создание\", function () {",
+                  "    pm.expect(pm.response.headers.get('Idempotency-Replayed')).to.eql('false');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 · Повторить тот же запрос",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotency_key}}"
+              }
+            ],
+            "url": "{{api_url}}/api/rides/idempotent",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"driverId\": \"{{driver_id}}\",\n  \"departureCity\": \"Москва\",\n  \"arrivalCity\": \"Санкт-Петербург\",\n  \"departureTime\": \"{{departure_time}}\",\n  \"arrivalTime\": \"{{arrival_time}}\",\n  \"totalSeats\": 4,\n  \"freeSeats\": 4,\n  \"status\": \"ACTIVE\",\n  \"price\": 1500\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"Поездка не дублируется\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.id).to.eql(pm.collectionVariables.get('ride_id'));",
+                  "    pm.expect(pm.response.headers.get('Idempotency-Replayed')).to.eql('true');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 · Сценарий 2 — бронирование",
+      "description": "Бронь двух мест, подтверждение, проверка остатка и запрос в AuditService через REST.",
+      "item": [
+        {
+          "name": "01 · Забронировать два места",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{api_url}}/api/bookings",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rideId\": \"{{ride_id}}\",\n  \"passengerId\": \"{{passenger_id}}\",\n  \"status\": \"PENDING\",\n  \"requestedSeats\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"Возвращён UUID и сохранён для следующего шага\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.id).to.match(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);",
+                  "    pm.collectionVariables.set('booking_id', data.id);",
+                  "});",
+                  "pm.test(\"Бронь PENDING, два места\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.eql('PENDING');",
+                  "    pm.expect(data.requestedSeats).to.eql(2);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 · Подтвердить бронь",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{api_url}}/api/bookings/{{booking_id}}/status?status=CONFIRMED",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Бронь подтверждена\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.eql('CONFIRMED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 · Проверить остаток мест",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{api_url}}/api/rides/{{ride_id}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Осталось 2 свободных места\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.freeSeats).to.eql(2);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 · Audit через REST и Toxiproxy",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{api_url}}/api/rides/{{ride_id}}/audit",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Штатный ответ audита\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.rideId).to.eql(pm.collectionVariables.get('ride_id'));",
+                  "    pm.expect(data.degraded).to.eql(false);",
+                  "    pm.expect(data.events).to.be.an('array').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 · Метрики и доступ к аудиту",
+      "description": "Токен M2M, запрос аудита, проверка ограничений роли SERVICE и состояния Prometheus.",
+      "item": [
+        {
+          "name": "01 · M2M токен для audit-service",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "url": "{{keycloak_url}}/realms/rideshare/protocol/openid-connect/token",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "client_credentials",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{service_client_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "{{service_client_secret}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Получен M2M-токен с заданной аудиторией\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.access_token).to.be.a('string').and.not.empty;",
+                  "    const claims = JSON.parse(require('buffer').Buffer.from(data.access_token.split('.')[1], 'base64').toString('utf8'));",
+                  "    pm.expect(Array.isArray(claims.aud) ? claims.aud : [claims.aud]).to.include('audit-service');",
+                  "    pm.collectionVariables.set('service_token', data.access_token);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 · Audit — чтение записи",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{audit_url}}/api/audit/rides/{{ride_id}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{service_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Аудит VERIFIED\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.eql('VERIFIED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 · SERVICE запрещён admin endpoint",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{audit_url}}/internal/admin/info",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{service_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 · Prometheus видит 3 сервиса",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{prometheus_url}}/api/v1/query?query=up",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Все три сервиса отдают метрики\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.eql('success');",
+                  "    const expected = ['gateway-service','rideshare-service','audit-service'];",
+                  "    for (const job of expected) {",
+                  "        const sample = data.data.result.find(x => x.metric.job === job);",
+                  "        pm.expect(sample, job).to.exist;",
+                  "        pm.expect(sample.value[1], job).to.eql('1');",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

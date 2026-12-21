@@ -3,7 +3,7 @@ set -euo pipefail
 
 GATEWAY_URL="${GATEWAY_URL:-http://localhost:8088}"
 DRIVER_ID="${DRIVER_ID:-}"
-RABBIT_AUTH="guest:guest"
+RABBIT_AUTH="guest:${RABBIT_PASSWORD:?Set RABBIT_PASSWORD}"
 
 if ! command -v jq >/dev/null 2>&1; then
   echo "Установите jq (brew install jq) для разбора JSON." >&2
@@ -36,7 +36,7 @@ fi
 
 curl -s -L -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
   --data-urlencode "username=editor" \
-  --data-urlencode "password=editor" \
+  --data-urlencode "password=${EDITOR_PASSWORD:?Set EDITOR_PASSWORD}" \
   "$ACTION_URL" >/dev/null
 
 CSRF_JSON=$(curl -s -b "$COOKIE_JAR" -c "$COOKIE_JAR" "$GATEWAY_URL/bff/csrf")
